@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WRO 2026 · MESK · Hardware Dokumentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@700;800&family=Exo+2:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:       #030810;
+    --bg2:      #070f1c;
+    --surface:  rgba(10,22,45,0.7);
+    --accent:   #00e5ff;
+    --accent2:  #0077ff;
+    --accent3:  #ff3d6e;
+    --text:     #cdd8f0;
+    --muted:    #4e6080;
+    --border:   rgba(0,229,255,0.12);
+    --mono:     'Share Tech Mono', monospace;
+    --display:  'Syne', sans-serif;
+    --body:     'Exo 2', sans-serif;
+    --glow:     0 0 24px rgba(0,229,255,0.25);
+    --glow-lg:  0 0 60px rgba(0,229,255,0.15);
+    --pad:      clamp(1.2rem, 6vw, 5rem);
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: clamp(15px, 2.2vw, 17px);
+    line-height: 1.75;
+    overflow-x: hidden;
+    cursor: none;
+  }
+  @media (hover: none) { body { cursor: auto; } }
+
+  /* ── CURSOR (desktop only) ──────────────────────────────────── */
+  #cursor, #cursor-ring { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    #cursor {
+      display: block; position: fixed; width: 10px; height: 10px;
+      background: var(--accent); border-radius: 50%;
+      pointer-events: none; z-index: 9999;
+      transform: translate(-50%,-50%); mix-blend-mode: screen;
+    }
+    #cursor-ring {
+      display: block; position: fixed; width: 36px; height: 36px;
+      border: 1px solid rgba(0,229,255,0.45); border-radius: 50%;
+      pointer-events: none; z-index: 9998;
+      transform: translate(-50%,-50%);
+    }
+  }
+
+  /* ── NOISE + GRID ───────────────────────────────────────────── */
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; opacity: .4;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.025) 1px, transparent 1px);
+    background-size: 60px 60px; pointer-events: none;
+  }
+
+  /* ── NAV ────────────────────────────────────────────────────── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: .9rem var(--pad);
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(3,8,16,.85); backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: .67rem; letter-spacing: .18em;
+  }
+  .nav-logo { color: var(--accent); font-size: .76rem; white-space: nowrap; }
+  .nav-links { display: flex; gap: 1.6rem; }
+  .nav-links a { color: var(--muted); text-decoration: none; text-transform: uppercase; transition: color .2s; white-space: nowrap; }
+  .nav-links a:hover, .nav-links a.active { color: var(--accent); }
+
+  /* hamburger */
+  #nav-toggle {
+    display: none; background: none; border: none;
+    cursor: pointer; padding: .3rem; flex-direction: column;
+    gap: 5px; z-index: 101;
+  }
+  #nav-toggle span {
+    display: block; width: 22px; height: 2px;
+    background: var(--accent); border-radius: 2px;
+    transition: transform .3s, opacity .3s;
+  }
+  #nav-toggle.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  #nav-toggle.open span:nth-child(2) { opacity: 0; }
+  #nav-toggle.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  @media (max-width: 700px) {
+    #nav-toggle { display: flex; }
+    .nav-links {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(3,8,16,.97); backdrop-filter: blur(24px);
+      flex-direction: column; align-items: center; justify-content: center;
+      gap: 2.2rem; font-size: .9rem; letter-spacing: .22em;
+      padding-top: 4.5rem;
+      transform: translateX(100%); transition: transform .35s cubic-bezier(.22,1,.36,1);
+      z-index: 99;
+    }
+    .nav-links.open { transform: none; }
+    .nav-links a { font-size: .85rem; color: var(--text); }
+    .nav-links a.active { color: var(--accent); }
+  }
+
+  /* ── HERO ───────────────────────────────────────────────────── */
+  #hero {
+    position: relative; z-index: 1; min-height: 100svh;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: flex-start;
+    padding: 7rem var(--pad) 4rem;
+    overflow: hidden;
+  }
+  #hero-orb {
+    position: absolute; right: -10vw; top: 50%;
+    transform: translateY(-50%);
+    width: clamp(260px, 70vw, 780px); height: clamp(260px, 70vw, 780px);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,119,255,.17) 0%, transparent 68%);
+    filter: blur(44px);
+    animation: orb-pulse 7s ease-in-out infinite; pointer-events: none;
+  }
+  @keyframes orb-pulse {
+    0%,100% { transform: translateY(-50%) scale(1); opacity: .7; }
+    50%      { transform: translateY(-50%) scale(1.09); opacity: 1; }
+  }
+  .hero-tag {
+    font-family: var(--mono); font-size: clamp(.6rem,.9vw,.72rem);
+    letter-spacing: .28em; color: var(--accent);
+    text-transform: uppercase; margin-bottom: 1.2rem;
+    opacity: 0; animation: fadeUp .8s .2s forwards;
+  }
+  .hero-title {
+    font-family: var(--display);
+    font-size: clamp(3rem, 13vw, 9rem);
+    font-weight: 800; line-height: .92;
+    letter-spacing: -.03em; margin-bottom: 1.6rem;
+    opacity: 0; animation: fadeUp .9s .35s forwards;
+  }
+  .hero-title span { color: var(--accent); }
+  .hero-sub {
+    font-family: var(--body); font-size: clamp(.9rem, 2.5vw, 1.1rem);
+    color: var(--muted); max-width: 500px; line-height: 1.7;
+    opacity: 0; animation: fadeUp .9s .55s forwards;
+  }
+  .scroll-hint {
+    position: absolute; bottom: 2rem; left: 50%;
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: .5rem;
+    font-family: var(--mono); font-size: .6rem;
+    letter-spacing: .2em; color: var(--muted);
+    opacity: 0; animation: fadeUp .8s 1.1s forwards;
+  }
+  .scroll-hint span {
+    width: 1px; height: 40px;
+    background: linear-gradient(var(--accent), transparent);
+    animation: scroll-line 2s ease-in-out infinite;
+  }
+  @keyframes scroll-line {
+    0%   { transform: scaleY(0); transform-origin: top; }
+    50%  { transform: scaleY(1); transform-origin: top; }
+    51%  { transform: scaleY(1); transform-origin: bottom; }
+    100% { transform: scaleY(0); transform-origin: bottom; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(26px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── SECTIONS ───────────────────────────────────────────────── */
+  section {
+    position: relative; z-index: 1;
+    padding: clamp(50px, 10vw, 130px) var(--pad);
+    scroll-margin-top: 60px;
+  }
+  .sec-label {
+    font-family: var(--mono); font-size: .67rem;
+    letter-spacing: .28em; color: var(--accent);
+    text-transform: uppercase; margin-bottom: .9rem;
+  }
+  .sec-title {
+    font-family: var(--display);
+    font-size: clamp(1.9rem, 5.5vw, 4rem);
+    font-weight: 800; line-height: 1.0;
+    letter-spacing: -.025em; margin-bottom: 1.8rem;
+  }
+  .sec-title em { font-style: normal; color: var(--accent); }
+  .sec-body {
+    font-size: clamp(.95rem, 2vw, 1.05rem);
+    color: var(--text); max-width: 700px; line-height: 1.82;
+  }
+  .sec-body p + p { margin-top: 1rem; }
+  .divider {
+    width: 100%; height: 1px; position: relative; z-index: 1;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: .18;
+  }
+
+  /* ── CARDS ──────────────────────────────────────────────────── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+    gap: 1.2rem; margin-top: 2.5rem;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.7rem 1.5rem;
+    backdrop-filter: blur(12px);
+    transition: transform .4s ease, box-shadow .4s, border-color .4s;
+  }
+  @media (hover: hover) {
+    .card:hover { transform: translateY(-5px); box-shadow: var(--glow); border-color: rgba(0,229,255,.32); }
+  }
+  .card-tag {
+    font-family: var(--mono); font-size: .62rem;
+    letter-spacing: .18em; color: var(--accent);
+    margin-bottom: .7rem;
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .card-tag::before { content: ''; display: inline-block; width: 16px; height: 1px; background: var(--accent); }
+  .card h3 { font-family: var(--display); font-size: 1.05rem; font-weight: 700; margin-bottom: .6rem; }
+  .card p  { font-size: clamp(.88rem, 1.8vw, .97rem); color: var(--muted); line-height: 1.72; }
+
+  /* ── GPIO TABLE ─────────────────────────────────────────────── */
+  .gpio-wrap { margin-top: 2.5rem; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: clamp(.72rem, 1.8vw, .85rem); }
+  thead tr { border-bottom: 1px solid var(--accent); }
+  th { text-align: left; color: var(--accent); letter-spacing: .12em; font-size: .64rem; text-transform: uppercase; padding: .7rem .9rem; white-space: nowrap; }
+  td { padding: .75rem .9rem; color: var(--text); border-bottom: 1px solid var(--border); transition: background .2s; }
+  tr:hover td { background: rgba(0,229,255,.04); }
+  .pin-badge { display: inline-block; background: rgba(0,229,255,.09); border: 1px solid rgba(0,229,255,.28); color: var(--accent); border-radius: 4px; padding: .1rem .4rem; font-size: .78rem; white-space: nowrap; }
+  .c-fwd { color: #00ff99; } .c-rev { color: var(--accent3); }
+  .c-steer { color: #ffe066; } .c-en { color: var(--accent2); }
+
+  /* ── STEERING ───────────────────────────────────────────────── */
+  .steer-viz {
+    margin-top: 2.5rem; display: flex;
+    gap: 2.5rem; align-items: center; flex-wrap: wrap;
+  }
+  .steer-dial { width: clamp(160px, 40vw, 210px); height: clamp(160px, 40vw, 210px); flex-shrink: 0; }
+  .steer-dial svg { width: 100%; height: 100%; }
+  .steer-info { flex: 1; min-width: 200px; }
+  .steer-info h3 { font-family: var(--display); font-size: 1.05rem; font-weight: 700; margin-bottom: .35rem; }
+  .steer-info p  { font-size: clamp(.85rem, 1.8vw, .95rem); color: var(--muted); margin-bottom: 1.2rem; }
+  .steer-positions { display: flex; flex-direction: column; gap: .75rem; }
+  .steer-pos { display: flex; align-items: center; gap: .8rem; font-family: var(--mono); font-size: .82rem; }
+  .steer-pos .deg { min-width: 46px; text-align: right; font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .steer-bar { height: 2px; background: var(--border); flex: 1; border-radius: 2px; overflow: hidden; }
+  .steer-bar-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+  .steer-name { color: var(--muted); min-width: 50px; }
+
+  /* ── POWER FLOW — tree diagram ──────────────────────────────── */
+  .power-tree {
+    margin-top: 2.5rem;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 0; width: 100%;
+  }
+  /* source node */
+  .pt-source {
+    background: rgba(0,229,255,.1);
+    border: 1px solid rgba(0,229,255,.4);
+    border-radius: 10px; padding: 1rem 2rem;
+    text-align: center; backdrop-filter: blur(8px);
+  }
+  .pt-source .pt-label { font-family: var(--mono); font-size: .62rem; letter-spacing: .16em; color: var(--accent); text-transform: uppercase; margin-bottom: .25rem; }
+  .pt-source .pt-name  { font-family: var(--display); font-weight: 700; font-size: 1rem; }
+
+  /* vertical stem */
+  .pt-stem {
+    width: 2px; height: 28px; flex-shrink: 0;
+    background: linear-gradient(var(--accent), rgba(0,229,255,.3));
+    margin: 0 auto;
+  }
+  /* branch row */
+  .pt-branch-row {
+    display: flex; width: 100%; max-width: 700px;
+    align-items: flex-start; justify-content: center;
+    position: relative;
+  }
+  /* horizontal bridge line */
+  .pt-bridge {
+    position: absolute; top: 0; left: calc(25% + 1px); right: calc(25% + 1px);
+    height: 2px; background: rgba(0,229,255,.3);
+  }
+  .pt-branch {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+  }
+  .pt-branch-line {
+    width: 2px; height: 28px;
+    background: linear-gradient(rgba(0,229,255,.3), rgba(0,229,255,.6));
+  }
+  .pt-node {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1rem 1.2rem;
+    text-align: center; backdrop-filter: blur(8px);
+    width: 90%; max-width: 220px;
+  }
+  .pt-node .pt-label { font-family: var(--mono); font-size: .6rem; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin-bottom: .25rem; }
+  .pt-node .pt-name  { font-family: var(--display); font-weight: 700; font-size: .9rem; }
+
+  /* second stem from step-down */
+  .pt-sub-stem {
+    width: 2px; height: 22px;
+    background: linear-gradient(rgba(0,229,255,.5), rgba(0,229,255,.25));
+  }
+  .pt-sub-node {
+    background: rgba(0,119,255,.1);
+    border: 1px solid rgba(0,119,255,.35);
+    border-radius: 10px; padding: .9rem 1.2rem;
+    text-align: center; backdrop-filter: blur(8px);
+    width: 90%; max-width: 220px;
+  }
+  .pt-sub-node .pt-label { font-family: var(--mono); font-size: .6rem; letter-spacing: .14em; color: var(--accent2); text-transform: uppercase; margin-bottom: .25rem; }
+  .pt-sub-node .pt-name  { font-family: var(--display); font-weight: 700; font-size: .9rem; }
+
+  /* gnd badge */
+  .pt-gnd-row {
+    margin-top: 1.4rem; display: flex; align-items: center; gap: .7rem;
+    font-family: var(--mono); font-size: .72rem; color: var(--accent3);
+    justify-content: center;
+  }
+  .pt-gnd-row::before, .pt-gnd-row::after {
+    content: ''; flex: 1; max-width: 80px; height: 1px;
+    background: rgba(255,61,110,.3);
+  }
+
+  /* ── INFO BOXES ─────────────────────────────────────────────── */
+  .info-box {
+    margin-top: 1.4rem; border-radius: 10px;
+    padding: 1.1rem 1.4rem; font-size: clamp(.88rem, 1.9vw, .97rem);
+    display: flex; gap: .8rem; align-items: flex-start; line-height: 1.68;
+  }
+  .info-box.warn { border: 1px solid rgba(255,61,110,.3); background: rgba(255,61,110,.05); color: #ff8fa8; }
+  .info-box.note { border: 1px solid rgba(192,132,252,.3); background: rgba(192,132,252,.05); color: #d8b4fe; }
+  .info-box::before { font-size: 1rem; flex-shrink: 0; margin-top: .1rem; }
+  .info-box.warn::before { content: '⚠'; }
+  .info-box.note::before { content: 'ℹ'; }
+
+  /* ── GALLERY ────────────────────────────────────────────────── */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    gap: 1rem; margin-top: 2.5rem;
+  }
+  .gallery-item {
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border); background: var(--surface);
+    aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center;
+    transition: transform .55s cubic-bezier(.22,1,.36,1), box-shadow .55s;
+  }
+  @media (hover: hover) {
+    .gallery-item:hover { transform: scale(1.04); box-shadow: var(--glow-lg); }
+  }
+  .gallery-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gallery-placeholder { font-family: var(--mono); font-size: .65rem; letter-spacing: .1em; color: var(--muted); text-align: center; padding: 1.5rem; display: none; }
+
+  /* ── TEAM ───────────────────────────────────────────────────── */
+  .team-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+    gap: 1.2rem; margin-top: 2.5rem;
+  }
+  .team-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.8rem 1.2rem; text-align: center;
+    backdrop-filter: blur(8px);
+    transition: transform .3s, border-color .3s;
+  }
+  @media (hover: hover) {
+    .team-card:hover { transform: translateY(-4px); border-color: rgba(0,229,255,.32); }
+  }
+  .team-avatar {
+    width: 64px; height: 64px; border-radius: 50%;
+    border: 2px solid var(--accent); margin: 0 auto 1rem;
+    background: rgba(0,229,255,.07);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 1.4rem; color: var(--accent);
+  }
+  .team-name { font-family: var(--display); font-weight: 700; font-size: .95rem; margin-bottom: .3rem; }
+  .team-role { font-family: var(--mono); font-size: .64rem; color: var(--accent); letter-spacing: .12em; }
+
+  /* ── FOOTER ─────────────────────────────────────────────────── */
+  footer {
+    position: relative; z-index: 1; padding: 2rem var(--pad);
+    border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: .5rem;
+    font-family: var(--mono); font-size: .64rem; color: var(--muted); letter-spacing: .1em;
+  }
+  @media (min-width: 600px) {
+    footer { flex-direction: row; justify-content: space-between; align-items: center; }
+  }
+  .ft-brand { color: var(--accent); }
+
+  /* ── SCROLL REVEAL ──────────────────────────────────────────── */
+  .reveal { opacity: 0; transform: translateY(34px); transition: opacity .8s cubic-bezier(.22,1,.36,1), transform .8s cubic-bezier(.22,1,.36,1); }
+  .scale-reveal { opacity: 0; transform: scale(.93); transition: opacity .9s cubic-bezier(.22,1,.36,1), transform .9s cubic-bezier(.22,1,.36,1); }
+  .reveal.visible, .scale-reveal.visible { opacity: 1; transform: none; }
+  .d1 { transition-delay: .08s; } .d2 { transition-delay: .16s; }
+  .d3 { transition-delay: .24s; } .d4 { transition-delay: .32s; }
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-logo">WRO · MESK · 2026</span>
+  <button id="nav-toggle" aria-label="Menü" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="nav-links" id="nav-menu">
+    <a href="#overview">Übersicht</a>
+    <a href="#components">Komponenten</a>
+    <a href="#gpio">GPIO</a>
+    <a href="#ultrasonic">Ultraschall</a>
+    <a href="#camera">Kamera</a>
+    <a href="#power">Strom</a>
+    <a href="#gallery">Galerie</a>
+    <a href="#team">Team</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div id="hero-orb"></div>
+  <p class="hero-tag">WRO 2026 · Hardware Dokumentation</p>
+  <h1 class="hero-title">Team<br/><span>MESK</span></h1>
+  <p class="hero-sub">Raspberry Pi 5 · BTS7960 · Servo-Lenkung · Ultraschall · Kamera<br/>Modular gebaut für den World Robot Olympiad 2026.</p>
+  <div class="scroll-hint">SCROLL<span></span></div>
+</section>
+
+<div class="divider"></div>
+
+<!-- OVERVIEW -->
+<section id="overview">
+  <p class="sec-label reveal">01 — Übersicht</p>
+  <h2 class="sec-title reveal d1">Klare Aufgaben&shy;verteilung,<br/><em>modularer Aufbau.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Der Roboter basiert auf einem Raspberry Pi 5, der als zentrale Steuereinheit alle Hardware-Komponenten anbindet. Der Antrieb läuft über einen BTS7960-Motortreiber, die Lenkung über einen Servo, und zur Umgebungserkennung sind zwei Ultraschallsensoren sowie eine Kamera verbaut.</p>
+    <p>Jede Komponente hat eine klar definierte Aufgabe. Dieses Prinzip macht das System modular — Komponenten lassen sich unabhängig testen, ersetzen und weiterentwickeln.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- COMPONENTS -->
+<section id="components">
+  <p class="sec-label reveal">02 — Hauptkomponenten</p>
+  <h2 class="sec-title reveal d1">Fünf Komponenten,<br/><em>fünf Aufgaben.</em></h2>
+  <div class="cards-grid">
+    <div class="card scale-reveal">
+      <div class="card-tag">STEUERUNG</div>
+      <h3>Raspberry Pi 5</h3>
+      <p>Hauptrechner. Erzeugt PWM-Signale für Motortreiber und Servo. GPIO-Bibliothek: <code style="font-family:var(--mono);color:var(--accent);font-size:.85em">gpiozero</code> — <code style="font-family:var(--mono);color:#ff8fa8;font-size:.85em">RPi.GPIO</code> läuft auf dem Pi 5 nicht stabil.</p>
+    </div>
+    <div class="card scale-reveal d1">
+      <div class="card-tag">ANTRIEB</div>
+      <h3>BTS7960 · IBT-2</h3>
+      <p>Motortreiber für höhere Ströme. Beide Enable-Pins müssen HIGH sein, bevor PWM ausgegeben wird.</p>
+    </div>
+    <div class="card scale-reveal d2">
+      <div class="card-tag">LENKUNG</div>
+      <h3>Servo · GPIO 12</h3>
+      <p>50-Hz-PWM. Startet bei 90° (Mitte). Mechanisch getesteter Bereich: 50° bis 130°.</p>
+    </div>
+    <div class="card scale-reveal d3">
+      <div class="card-tag">SENSORIK</div>
+      <h3>Ultraschall · ×2</h3>
+      <p>Links und rechts versetzt montiert. Grobe Richtungseinschätzung. Nie gleichzeitig auslösen.</p>
+    </div>
+    <div class="card scale-reveal d4">
+      <div class="card-tag">KAMERA</div>
+      <h3>Kamera · Pi-montiert</h3>
+      <p>Fest montiert, Blick nach vorne. Farbmasken und Zoneneinteilung für grobe Richtungsinformation.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- GPIO -->
+<section id="gpio">
+  <p class="sec-label reveal">03 — GPIO-Belegung</p>
+  <h2 class="sec-title reveal d1">Fünf Pins.<br/><em>Volle Kontrolle.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Kompaktes Mapping für Antrieb und Lenkung. PWM-Kanäle regeln die Richtung, Enable-Pins aktivieren den Treiber, der Servo-Pin ist isoliert für ein sauberes Steuersignal.</p>
+  </div>
+  <div class="gpio-wrap reveal d3">
+    <table>
+      <thead><tr><th>GPIO</th><th>Signal</th><th>Ziel</th><th>Funktion</th></tr></thead>
+      <tbody>
+        <tr><td><span class="pin-badge">GPIO 12</span></td><td class="c-steer">SERVO</td><td>Lenkservo</td><td>50 Hz PWM · Lenkwinkel</td></tr>
+        <tr><td><span class="pin-badge">GPIO 13</span></td><td class="c-rev">LPWM</td><td>BTS7960</td><td>PWM Rückwärts</td></tr>
+        <tr><td><span class="pin-badge">GPIO 18</span></td><td class="c-fwd">RPWM</td><td>BTS7960</td><td>PWM Vorwärts</td></tr>
+        <tr><td><span class="pin-badge">GPIO 23</span></td><td class="c-en">L_EN</td><td>BTS7960</td><td>Linkes Enable · HIGH vor PWM</td></tr>
+        <tr><td><span class="pin-badge">GPIO 24</span></td><td class="c-en">R_EN</td><td>BTS7960</td><td>Rechtes Enable · HIGH vor PWM</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="steer-viz">
+    <div class="steer-dial scale-reveal">
+      <svg viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="110" cy="110" r="88" stroke="rgba(0,229,255,0.07)" stroke-width="18"/>
+        <path d="M 48 48 A 88 88 0 0 1 172 48" stroke="rgba(0,229,255,0.12)" stroke-width="18" stroke-linecap="round"/>
+        <path d="M 48 48 A 88 88 0 0 1 172 48" stroke="url(#ag)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="110" y1="24" x2="110" y2="40" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <line x1="48"  y1="48" x2="58"  y2="58" stroke="#ff3d6e" stroke-width="2" stroke-linecap="round"/>
+        <line x1="172" y1="48" x2="162" y2="58" stroke="#00ff99" stroke-width="2" stroke-linecap="round"/>
+        <line x1="110" y1="110" x2="110" y2="28" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="110" cy="110" r="8" fill="var(--bg2)" stroke="var(--accent)" stroke-width="2"/>
+        <circle cx="110" cy="110" r="3" fill="var(--accent)"/>
+        <text x="34"  y="43" fill="#ff3d6e" font-family="Share Tech Mono,monospace" font-size="11">50°</text>
+        <text x="158" y="43" fill="#00ff99" font-family="Share Tech Mono,monospace" font-size="11">130°</text>
+        <text x="96"  y="18" fill="var(--accent)" font-family="Share Tech Mono,monospace" font-size="11">90°</text>
+        <defs>
+          <linearGradient id="ag" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#ff3d6e"/>
+            <stop offset="50%" stop-color="#00e5ff"/>
+            <stop offset="100%" stop-color="#00ff99"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="steer-info reveal d2">
+      <h3>Lenkbereich</h3>
+      <p>Mechanisch getestete Endpositionen. Darüber hinaus drohen Schäden.</p>
+      <div class="steer-positions">
+        <div class="steer-pos">
+          <span class="deg" style="color:#ff3d6e">50°</span>
+          <div class="steer-bar"><div class="steer-bar-fill" style="width:0%;background:#ff3d6e"></div></div>
+          <span class="steer-name">Links</span>
+        </div>
+        <div class="steer-pos">
+          <span class="deg">90°</span>
+          <div class="steer-bar"><div class="steer-bar-fill" style="width:50%"></div></div>
+          <span class="steer-name">Mitte</span>
+        </div>
+        <div class="steer-pos">
+          <span class="deg" style="color:#00ff99">130°</span>
+          <div class="steer-bar"><div class="steer-bar-fill" style="width:100%;background:linear-gradient(90deg,var(--accent2),#00ff99)"></div></div>
+          <span class="steer-name">Rechts</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ULTRASONIC -->
+<section id="ultrasonic">
+  <p class="sec-label reveal">04 — Ultraschallsensoren</p>
+  <h2 class="sec-title reveal d1">Links, rechts —<br/><em>sequenziell.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Zwei Sensoren, links und rechts versetzt, ermöglichen grobe Richtungserkennung: Näher am linken Sensor → Hindernis links. Ähnliche Werte → Hindernis zentral.</p>
+    <p>Die verbauten Sensoren arbeiten mit 3,3 V und sind direkt mit dem Pi verbunden — kein Pegelwandler nötig. Bei klassischen HC-SR04 (5 V am Echo-Pin) wäre ein Spannungsteiler zwingend nötig.</p>
+  </div>
+  <div class="cards-grid" style="max-width:820px;">
+    <div class="card scale-reveal">
+      <div class="card-tag">BEISPIELVERDRAHTUNG</div>
+      <h3>Einzelner Sensor</h3>
+      <p>VCC → 3,3 V &nbsp;·&nbsp; GND → Masse<br/>TRIG → GPIO 18 &nbsp;·&nbsp; ECHO → GPIO 24</p>
+    </div>
+    <div class="card scale-reveal d1">
+      <div class="card-tag">ZWEI SENSOREN</div>
+      <h3>Getrennte Pin-Paare</h3>
+      <p>Jeder Sensor bekommt ein eigenes TRIG/ECHO-Paar für unabhängige Messung.</p>
+    </div>
+    <div class="card scale-reveal d2">
+      <div class="card-tag">AUSWERTUNG</div>
+      <h3>Richtungsentscheidung</h3>
+      <p>Links kleiner → links &nbsp;·&nbsp; Rechts kleiner → rechts &nbsp;·&nbsp; Ähnlich → zentral.</p>
+    </div>
+  </div>
+  <div class="info-box warn reveal d3">
+    Nie beide Sensoren gleichzeitig auslösen — überlappende Schallwellen verfälschen die Messwerte. Immer sequenziell mit kurzem Abstand triggern.
+  </div>
+  <div class="info-box note reveal d4">
+    Spannung prüfen: Klassische HC-SR04 liefern 5 V am Echo-Pin und können GPIO-Pins des Pi zerstören.
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CAMERA -->
+<section id="camera">
+  <p class="sec-label reveal">05 — Kameraerkennung</p>
+  <h2 class="sec-title reveal d1">Sehen, einordnen,<br/><em>entscheiden.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Die Kamera ergänzt die Ultraschallsensoren um visuelle Umgebungserkennung. Das Bild wird per Farbmaske gefiltert und in Zonen (links, mittig, rechts) aufgeteilt, sodass der Roboter einordnen kann, wo sich ein relevantes Objekt befindet.</p>
+    <p>Für die Hardware entscheidend: Die Kamera ist fest am Raspberry Pi montiert, Blick nach vorne. Nur ein konstantes Sichtfeld ermöglicht zuverlässige Auswertungen während der Fahrt.</p>
+  </div>
+  <div class="cards-grid" style="max-width:820px;">
+    <div class="card scale-reveal">
+      <div class="card-tag">MONTAGE</div>
+      <h3>Fest am Pi</h3>
+      <p>Starr am Roboter befestigt, auf den Bereich vor dem Fahrzeug ausgerichtet. Stabiles Sichtfeld ohne bewegliche Teile.</p>
+    </div>
+    <div class="card scale-reveal d1">
+      <div class="card-tag">BILDAUSWERTUNG</div>
+      <h3>Masken & Zonen</h3>
+      <p>Farbmaske filtert das Bild. Das Ergebnis wird in Zonen aufgeteilt: links, mittig, rechts.</p>
+    </div>
+    <div class="card scale-reveal d2">
+      <div class="card-tag">AUSGABE</div>
+      <h3>Richtungsinformation</h3>
+      <p>Ergebnis ist eine grobe Richtung — direkt verwertbar für die Fahr- und Ausweichlogik.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- DRIVETRAIN -->
+<section id="drivetrain">
+  <p class="sec-label reveal">06 — Fahrlogik</p>
+  <h2 class="sec-title reveal d1">Simpel.<br/><em>Robust. Sicher.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Vorwärts: nur RPWM aktiv. Rückwärts: nur LPWM aktiv. Stopp: beide PWM-Ausgänge auf null, Enable-Pins deaktiviert.</p>
+  </div>
+  <div class="cards-grid" style="max-width:760px;">
+    <div class="card scale-reveal">
+      <div class="card-tag">VORWÄRTS</div>
+      <h3>RPWM aktiv</h3>
+      <p>GPIO 18 · LPWM = 0 · Enable-Pins HIGH</p>
+    </div>
+    <div class="card scale-reveal d1">
+      <div class="card-tag">RÜCKWÄRTS</div>
+      <h3>LPWM aktiv</h3>
+      <p>GPIO 13 · RPWM = 0 · Enable-Pins HIGH</p>
+    </div>
+    <div class="card scale-reveal d2">
+      <div class="card-tag">STOP</div>
+      <h3>Alles auf null</h3>
+      <p>Beide PWM = 0 · Enable-Pins deaktiviert</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- POWER -->
+<section id="power">
+  <p class="sec-label reveal">07 — Stromversorgung</p>
+  <h2 class="sec-title reveal d1">7,4 V Akku —<br/><em>ein Strang, zwei Pfade.</em></h2>
+  <div class="sec-body reveal d2">
+    <p>Der 7,4-V-LiPo-Akku ist die einzige Energiequelle. Von dort zweigt das System auf: Der BTS7960 wird direkt mit 7,4 V betrieben. Gleichzeitig speist der Akku ein Step-Down-Modul, das auf stabile 5 V regelt — davon werden Raspberry Pi und Servo versorgt. Gemeinsamer GND über alle Zweige ist zwingend.</p>
+  </div>
+
+  <!-- Power Tree Diagram -->
+  <div class="power-tree reveal d3">
+    <!-- source -->
+    <div class="pt-source">
+      <div class="pt-label">Energiequelle</div>
+      <div class="pt-name">7,4 V LiPo-Akku</div>
+    </div>
+    <!-- stem to branch -->
+    <div class="pt-stem"></div>
+    <!-- branch row -->
+    <div class="pt-branch-row">
+      <div class="pt-bridge"></div>
+      <!-- left: direct to motor driver -->
+      <div class="pt-branch">
+        <div class="pt-branch-line"></div>
+        <div class="pt-node">
+          <div class="pt-label">Antrieb · direkt · 7,4 V</div>
+          <div class="pt-name">BTS7960</div>
+        </div>
+      </div>
+      <!-- right: step-down then pi+servo -->
+      <div class="pt-branch">
+        <div class="pt-branch-line"></div>
+        <div class="pt-node" style="border-color:rgba(0,229,255,.3)">
+          <div class="pt-label">Spannungsregler · → 5 V</div>
+          <div class="pt-name">Step-Down</div>
+        </div>
+        <div class="pt-sub-stem"></div>
+        <div class="pt-sub-node">
+          <div class="pt-label">Logik + Lenkung · 5 V</div>
+          <div class="pt-name">Pi 5 · Servo</div>
+        </div>
+      </div>
+    </div>
+    <!-- shared gnd -->
+    <div class="pt-gnd-row reveal d4">
+      ⏚ &nbsp;Gemeinsamer GND über alle Zweige &nbsp;⏚
+    </div>
+  </div>
+
+  <div class="info-box warn reveal d4" style="margin-top:1.8rem;">
+    Servo-Zittern ist meist kein Software-Problem. Zuerst den Step-Down-Ausgang prüfen — Spannungsschwankungen verursachen mechanisches Ruckeln, auch bei korrektem Signal.
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- GALLERY -->
+<section id="gallery">
+  <p class="sec-label reveal">08 — Galerie</p>
+  <h2 class="sec-title reveal d1">Der Roboter,<br/><em>von nah.</em></h2>
+  <div class="gallery">
+    <div class="gallery-item scale-reveal">
+      <img src="robot_front.jpg" alt="Vorderseite" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="gallery-placeholder">robot_front.jpg</div>
+    </div>
+    <div class="gallery-item scale-reveal d1">
+      <img src="robot_side.jpg" alt="Seite" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="gallery-placeholder">robot_side.jpg</div>
+    </div>
+    <div class="gallery-item scale-reveal d2">
+      <img src="robot_wiring.jpg" alt="Verkabelung" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="gallery-placeholder">robot_wiring.jpg</div>
+    </div>
+    <div class="gallery-item scale-reveal d3">
+      <img src="robot_top.jpg" alt="Von oben" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/>
+      <div class="gallery-placeholder">robot_top.jpg</div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- TEAM -->
+<section id="team">
+  <p class="sec-label reveal">09 — Team</p>
+  <h2 class="sec-title reveal d1"><em>MESK</em><br/>WRO 2026.</h2>
+  <div class="team-grid">
+    <div class="team-card scale-reveal">
+      <div class="team-avatar">M</div>
+      <div class="team-name">Mitglied 1</div>
+      <div class="team-role">HARDWARE</div>
+    </div>
+    <div class="team-card scale-reveal d1">
+      <div class="team-avatar">E</div>
+      <div class="team-name">Mitglied 2</div>
+      <div class="team-role">SOFTWARE</div>
+    </div>
+    <div class="team-card scale-reveal d2">
+      <div class="team-avatar">S</div>
+      <div class="team-name">Mitglied 3</div>
+      <div class="team-role">KONSTRUKTION</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span class="ft-brand">WRO 2026 · MESK</span>
+  <span>Hardware Dokumentation · Raspberry Pi 5</span>
+  <span>Gebaut für den Wettbewerb.</span>
+</footer>
+
+<script>
+  // Custom cursor — desktop only
+  const cursor = document.getElementById('cursor');
+  const ring   = document.getElementById('cursor-ring');
+  let mx=0,my=0,rx=0,ry=0;
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document.addEventListener('mousemove', e => {
+      mx=e.clientX; my=e.clientY;
+      cursor.style.left=mx+'px'; cursor.style.top=my+'px';
+    });
+    (function loop(){ rx+=(mx-rx)*.11; ry+=(my-ry)*.11; ring.style.left=rx+'px'; ring.style.top=ry+'px'; requestAnimationFrame(loop); })();
+  }
+
+  // Hamburger menu
+  const toggle = document.getElementById('nav-toggle');
+  const menu   = document.getElementById('nav-menu');
+  toggle.addEventListener('click', () => {
+    const open = menu.classList.toggle('open');
+    toggle.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  });
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
+    menu.classList.remove('open');
+    toggle.classList.remove('open');
+    toggle.setAttribute('aria-expanded', false);
+    document.body.style.overflow = '';
+  }));
+
+  // Scroll reveal
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.08 });
+  document.querySelectorAll('.reveal, .scale-reveal').forEach(el => obs.observe(el));
+
+  // Hero orb parallax
+  const orb = document.getElementById('hero-orb');
+  window.addEventListener('scroll', () => {
+    orb.style.transform = `translateY(calc(-50% + ${window.scrollY*.22}px))`;
+  }, { passive: true });
+
+  // Active nav highlight
+  const secs  = document.querySelectorAll('section[id]');
+  const links = document.querySelectorAll('.nav-links a');
+  secs.forEach(s => new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if(e.isIntersecting) links.forEach(a =>
+        a.classList.toggle('active', a.getAttribute('href')==='#'+e.target.id));
+    });
+  }, { rootMargin: '-38% 0px -58% 0px' }).observe(s));
+</script>
+</body>
+</html>
